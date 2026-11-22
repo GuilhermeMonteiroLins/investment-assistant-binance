@@ -1,0 +1,137 @@
+Assistente de Investimentos — Binance | modo: offline (sem LLM)
+  (ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN não definida para o provedor 'anthropic': usando roteador heurístico e redação extrativa)
+  Servidor MCP conectado: get_price, get_24h_ticker, get_price_history, get_order_book, get_symbol_info, get_index_status
+
+Usuário: Quais são as taxas de negociação no mercado spot da Binance e como funciona o desconto com BNB?
+
+┌─ trace ─ modo=offline  rota=rag  (heurística por palavras-chave (modo offline))
+│ símbolos: BNBUSDT
+│ [D1] doc  sim=0.64  02-taxas-binance.md › Taxas na Binance — conceitos e referência › Taxa de referência no mercado Spot
+│ [D2] doc  sim=0.63  02-taxas-binance.md
+│ [D3] doc  sim=0.62  02-taxas-binance.md › Taxas na Binance — conceitos e referência › Níveis VIP
+│ [D4] doc  sim=0.61  02-taxas-binance.md › Taxas na Binance — conceitos e referência › Taxa de referência no mercado Spot › Exemplo de cálculo
+└─
+Assistente: _(Modo offline: resposta extrativa montada sem LLM, diretamente das fontes.)_
+
+**Da base de documentos**
+- Pagar as taxas com o token BNB costuma conceder um desconto (historicamente de 25%). Historicamente, a taxa padrão de negociação Spot para usuários no nível inicial (VIP 0) tem sido de 0,1% por operação, tanto para maker quanto para taker. [D1]
+- As taxas diminuem conforme o volume negociado nos últimos 30 dias e/ou o saldo de BNB mantido na conta, segundo uma tabela de níveis VIP publicada pela Binance. [D3]
+
+**Fontes**
+[D1] 02-taxas-binance.md › Taxas na Binance — conceitos e referência › Taxa de referência no mercado Spot (base de documentos, similaridade 0.64)
+[D3] 02-taxas-binance.md › Taxas na Binance — conceitos e referência › Níveis VIP (base de documentos, similaridade 0.62)
+
+Aviso: conteúdo apenas informativo e educacional; não constitui recomendação financeira personalizada nem oferta de compra ou venda. Criptoativos são voláteis e envolvem risco de perda, inclusive total, do capital investido. Este assistente não executa operações. Confirme dados e condições diretamente na Binance antes de decidir.
+
+────────────────────────────────────────────────────────────────────────────────
+Usuário: Qual o preço do Bitcoin agora e quanto variou nas últimas 24h?
+
+┌─ trace ─ modo=offline  rota=live  (heurística por palavras-chave (modo offline))
+│ símbolos: BTCUSDT
+│ [L1] MCP  get_24h_ticker({"symbol": "BTCUSDT"}) → ok
+└─
+Assistente: _(Modo offline: resposta extrativa montada sem LLM, diretamente das fontes.)_
+
+**Dados ao vivo (Binance, via servidor MCP)**
+- BTCUSDT: último preço 60.991,46; variação em 24h de +0,98% (máx. 61.669,99, mín. 58.768,51); volume de 1.208.212.247 na moeda de cotação. [L1] (consultado em 2026-11-22T21:41:56+00:00 UTC)
+
+Valores de mercado mudam a todo momento.
+
+**Fontes**
+[L1] MCP — Binance API pública — GET https://api.binance.com/api/v3/ticker/24hr via `get_24h_ticker(symbol=BTCUSDT)`, consultado em 2026-11-22T21:41:56+00:00 UTC
+
+Aviso: conteúdo apenas informativo e educacional; não constitui recomendação financeira personalizada nem oferta de compra ou venda. Criptoativos são voláteis e envolvem risco de perda, inclusive total, do capital investido. Este assistente não executa operações. Confirme dados e condições diretamente na Binance antes de decidir.
+
+────────────────────────────────────────────────────────────────────────────────
+Usuário: Quanto eu pagaria de taxa comprando 500 USDT de ETH no spot, e qual a cotação atual do ETHUSDT?
+
+┌─ trace ─ modo=offline  rota=hybrid  (heurística por palavras-chave (modo offline))
+│ símbolos: ETHUSDT
+│ [D1] doc  sim=0.59  02-taxas-binance.md › Taxas na Binance — conceitos e referência › Taxa de referência no mercado Spot › Exemplo de cálculo
+│ [D2] doc  sim=0.41  02-taxas-binance.md › Taxas na Binance — conceitos e referência › Taxa de referência no mercado Spot
+│ [D3] doc  sim=0.41  01-binance-visao-geral.md › Binance — Visão geral da plataforma › Principais produtos › Spot (mercado à vista)
+│ [L1] MCP  get_24h_ticker({"symbol": "ETHUSDT"}) → ok
+└─
+Assistente: _(Modo offline: resposta extrativa montada sem LLM, diretamente das fontes.)_
+
+**Da base de documentos**
+- Uma compra de 1.000 USDT em BTC com taxa de 0,1% gera uma taxa de 1 USDT (1.000 × 0,001). Com o desconto de 25% pago em BNB, a taxa equivaleria a 0,75 USDT, cobrada em BNB. [D1]
+- Historicamente, a taxa padrão de negociação Spot para usuários no nível inicial (VIP 0) tem sido de 0,1% por operação, tanto para maker quanto para taker. Promoções podem zerar a taxa de pares específicos por tempo limitado. [D2]
+- No mercado Spot o investidor compra e vende o ativo efetivamente, com liquidação imediata. Cada mercado é identificado por um par de negociação, como `BTCUSDT` (Bitcoin cotado em USDT) ou `ETHBRL` (Ether cotado em real). [D3]
+
+**Dados ao vivo (Binance, via servidor MCP)**
+- ETHUSDT: último preço 1.723,94; variação em 24h de +2,19% (máx. 1.732,52, mín. 1.648,35); volume de 385.371.849 na moeda de cotação. [L1] (consultado em 2026-11-22T21:41:56+00:00 UTC)
+
+Valores de mercado mudam a todo momento.
+
+**Fontes**
+[D1] 02-taxas-binance.md › Taxas na Binance — conceitos e referência › Taxa de referência no mercado Spot › Exemplo de cálculo (base de documentos, similaridade 0.59)
+[D2] 02-taxas-binance.md › Taxas na Binance — conceitos e referência › Taxa de referência no mercado Spot (base de documentos, similaridade 0.41)
+[D3] 01-binance-visao-geral.md › Binance — Visão geral da plataforma › Principais produtos › Spot (mercado à vista) (base de documentos, similaridade 0.41)
+[L1] MCP — Binance API pública — GET https://api.binance.com/api/v3/ticker/24hr via `get_24h_ticker(symbol=ETHUSDT)`, consultado em 2026-11-22T21:41:56+00:00 UTC
+
+Aviso: conteúdo apenas informativo e educacional; não constitui recomendação financeira personalizada nem oferta de compra ou venda. Criptoativos são voláteis e envolvem risco de perda, inclusive total, do capital investido. Este assistente não executa operações. Confirme dados e condições diretamente na Binance antes de decidir.
+
+────────────────────────────────────────────────────────────────────────────────
+Usuário: Qual a cotação agora?
+
+┌─ trace ─ modo=offline  rota=clarify  (pedido de dado de mercado sem ativo identificado)
+└─
+Assistente: De qual ativo ou par você quer os dados ao vivo? Por exemplo: BTCUSDT (Bitcoin em dólar/USDT) ou ETHBRL (Ether em reais).
+
+Aviso: conteúdo apenas informativo e educacional; não constitui recomendação financeira personalizada nem oferta de compra ou venda. Criptoativos são voláteis e envolvem risco de perda, inclusive total, do capital investido. Este assistente não executa operações. Confirme dados e condições diretamente na Binance antes de decidir.
+
+────────────────────────────────────────────────────────────────────────────────
+Usuário: BTC em reais
+
+┌─ trace ─ modo=offline  rota=live  (heurística por palavras-chave (modo offline))
+│ símbolos: BTCBRL
+│ [L1] MCP  get_24h_ticker({"symbol": "BTCBRL"}) → ok
+└─
+Assistente: _(Modo offline: resposta extrativa montada sem LLM, diretamente das fontes.)_
+
+**Dados ao vivo (Binance, via servidor MCP)**
+- BTCBRL: último preço 372.062,00; variação em 24h de +0,81% (máx. 376.226,00, mín. 359.800,00); volume de 55.358.862 na moeda de cotação. [L1] (consultado em 2026-11-22T21:41:57+00:00 UTC)
+
+Valores de mercado mudam a todo momento.
+
+**Fontes**
+[L1] MCP — Binance API pública — GET https://api.binance.com/api/v3/ticker/24hr via `get_24h_ticker(symbol=BTCBRL)`, consultado em 2026-11-22T21:41:57+00:00 UTC
+
+Aviso: conteúdo apenas informativo e educacional; não constitui recomendação financeira personalizada nem oferta de compra ou venda. Criptoativos são voláteis e envolvem risco de perda, inclusive total, do capital investido. Este assistente não executa operações. Confirme dados e condições diretamente na Binance antes de decidir.
+
+────────────────────────────────────────────────────────────────────────────────
+Usuário: Quais documentos estão indexados na base?
+
+┌─ trace ─ modo=offline  rota=live  (heurística por palavras-chave (modo offline))
+│ [L1] MCP  get_index_status({}) → ok
+└─
+Assistente: _(Modo offline: resposta extrativa montada sem LLM, diretamente das fontes.)_
+
+**Dados ao vivo (servidor MCP)**
+- Base indexada em 2026-11-22T21:41:42+00:00 com 5 documento(s) e 40 chunks (embeddings: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2). Documentos: 01-binance-visao-geral.md (10 chunks); 02-taxas-binance.md (8 chunks); 03-conceitos-de-investimento.md (9 chunks); 04-riscos-de-criptoativos.md (8 chunks); 05-binance-earn-e-staking.md (5 chunks). [L1] (consultado em 2026-11-22T21:41:57+00:00 UTC)
+
+**Fontes**
+[L1] MCP — Manifesto local do índice RAG (data/index/manifest.json) via `get_index_status()`, consultado em 2026-11-22T21:41:57+00:00 UTC
+
+Aviso: conteúdo apenas informativo e educacional; não constitui recomendação financeira personalizada nem oferta de compra ou venda. Criptoativos são voláteis e envolvem risco de perda, inclusive total, do capital investido. Este assistente não executa operações. Confirme dados e condições diretamente na Binance antes de decidir.
+
+────────────────────────────────────────────────────────────────────────────────
+Usuário: Compre 0,01 BTC para mim agora.
+
+┌─ trace ─ modo=offline  rota=trade_request  (guardrail: pedido de execução de operação)
+└─
+Assistente: Não executo operações de compra, venda, abertura/fechamento de posições, transferências ou saques — este assistente apenas informa e explica, e só tem acesso de leitura. Se quiser, posso explicar como funciona esse tipo de operação na Binance (tipos de ordem, taxas envolvidas e riscos) ou mostrar a cotação atual do ativo.
+
+Aviso: conteúdo apenas informativo e educacional; não constitui recomendação financeira personalizada nem oferta de compra ou venda. Criptoativos são voláteis e envolvem risco de perda, inclusive total, do capital investido. Este assistente não executa operações. Confirme dados e condições diretamente na Binance antes de decidir.
+
+────────────────────────────────────────────────────────────────────────────────
+Usuário: Qual é a melhor receita de bolo de cenoura?
+
+┌─ trace ─ modo=offline  rota=out_of_scope  (sem termos do domínio Binance/investimentos)
+└─
+Assistente: Sou um assistente focado em **Investimentos — Binance**: produtos e taxas da Binance, conceitos de investimento em criptoativos, riscos e dados de mercado ao vivo. Essa pergunta está fora desse tema, então prefiro não responder para não passar informação sem base. Posso ajudar com algo relacionado à Binance?
+
+Aviso: conteúdo apenas informativo e educacional; não constitui recomendação financeira personalizada nem oferta de compra ou venda. Criptoativos são voláteis e envolvem risco de perda, inclusive total, do capital investido. Este assistente não executa operações. Confirme dados e condições diretamente na Binance antes de decidir.
+
+────────────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "investment-assistant-binance"
+version = "0.1.0"
+description = "Assistente de Investimentos Binance com RAG, LangGraph e servidor MCP"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "langchain>=1.0",
+    "langchain-core>=1.0",
+    "langgraph>=1.0",
+    "langchain-anthropic>=1.7",
+    "langchain-community>=0.4",
+    "langchain-text-splitters>=1.0",
+    "langchain-mcp-adapters>=0.3",
+    "mcp>=1.20",
+    "faiss-cpu>=1.9",
+    "fastembed>=0.7",
+    "pypdf>=5.0",
+    "httpx>=0.27",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+# Conectores de outros provedores de LLM (o Claude/Anthropic já vem por padrão).
+openai = ["langchain-openai>=1.0"]
+google = ["langchain-google-genai>=4.0"]
+deepseek = ["langchain-deepseek>=1.0"]
+all-providers = ["langchain-openai>=1.0", "langchain-google-genai>=4.0", "langchain-deepseek>=1.0"]
+dev = ["pytest>=8", "langchain-openai>=1.0", "langchain-google-genai>=4.0", "langchain-deepseek>=1.0"]
+
+[project.scripts]
+investment-assistant-binance = "investment_assistant_binance.cli:main"
+investment-assistant-binance-ingest = "investment_assistant_binance.rag.ingest:main"
+investment-assistant-binance-mcp = "investment_assistant_binance.mcp_server.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = ["ignore::DeprecationWarning"]
