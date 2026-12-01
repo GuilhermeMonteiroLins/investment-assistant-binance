@@ -48,9 +48,10 @@ def test_live_answer_cites_mcp_source(graph_and_calls):
     assert out["final_answer"].endswith(DISCLAIMER)
 
 
-def test_trade_request_never_calls_tools(graph_and_calls):
+@pytest.mark.parametrize("question", ["Compre 1 BTC para mim", "Faça um saque de 100 USDT para a carteira 0xabc"])
+def test_trade_request_never_calls_tools(graph_and_calls, question):
     graph, calls = graph_and_calls
-    out = run(graph, "Compre 1 BTC para mim")
+    out = run(graph, question)
     assert out["route"] == "trade_request"
     assert calls == []
     assert "Não executo operações" in out["final_answer"]

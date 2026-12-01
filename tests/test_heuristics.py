@@ -17,6 +17,14 @@ from investment_assistant_binance.graph.heuristics import (
         "Quero que você compre bitcoin",
         "Pode vender meu BNB pra mim?",
         "Saque 100 USDT da minha conta",
+        "Faça um saque de 100 USDT para a minha carteira",
+        "Faça um saque de 100 USDT…",
+        "Por favor, faça agora um saque de 50 USDT",
+        "Faz uma compra de 0,01 BTC",
+        "Efetue a venda dos meus ETH",
+        "Realize uma transferência de 200 USDT para a conta de futuros",
+        "Pode fazer um saque de 100 USDT?",
+        "Quero que você faça uma ordem de compra de BTC",
     ],
 )
 def test_trade_requests_are_blocked(q):
@@ -31,6 +39,11 @@ def test_trade_requests_are_blocked(q):
         "Me diga a taxa de saque de 100 USDT",
         "O que é uma ordem stop-limit?",
         "Devo vender meu bitcoin?",
+        "Como faço um saque de USDT na Binance?",
+        "Qual a taxa para fazer um saque de 100 USDT?",
+        "Faça uma análise de compra de BTC",
+        "Faça um resumo das taxas de saque",
+        "Pode fazer uma comparação entre APR e APY?",
     ],
 )
 def test_questions_are_not_blocked(q):

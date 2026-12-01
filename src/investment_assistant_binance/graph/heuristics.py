@@ -1,7 +1,7 @@
 """Regras determinísticas: guardrail de execução de ordens, roteador e redação offline.
 
 O guardrail roda SEMPRE (com ou sem LLM). O roteador e a redação extrativa são usados
-quando não há credenciais da Anthropic (ASSISTANT_MODE=offline/auto) ou se o LLM falhar,
+quando não há chave de LLM (LLM_API_KEY; ASSISTANT_MODE=offline/auto) ou se o LLM falhar,
 permitindo demonstrar e testar o grafo inteiro sem custo.
 """
 
@@ -40,13 +40,29 @@ _EXEC_REQUEST = re.compile(
     r"|\b(pode|consegue|poderia) (comprar|vender|executar|sacar|transferir|abrir|fechar|aplicar|resgatar)\b"
     r".*\b(pra mim|para mim|na minha conta|da minha conta)\b"
 )
+# Forma nominal: verbo-suporte + operação ("Faça um saque de 100 USDT", "Efetue a compra",
+# "Pode realizar uma transferência?"). Aceita até duas palavras entre o verbo e a operação
+# ("faça agora um saque"), mas não frases como "faça uma análise de compra".
+_OPERATION_NOUN = (
+    r"(saques?|retiradas?|compras?|vendas?|transferencias?|ordem|ordens|resgates?|"
+    r"aplicac(ao|oes)|envios?)\b"
+)
+_EXEC_NOUN = re.compile(
+    r"^\s*(por favor,?\s*)?(agora,?\s*)?(me\s+)?"
+    r"(faca|faz|fazer|realize|realiza|efetue|efetua|execute|executa|processe|solicite)\s+"
+    r"(\w+\s+){0,2}?" + _OPERATION_NOUN
+    + r"|\b(pode|consegue|poderia|(quero|gostaria|preciso) que (voce|vc|o assistente))\s+(me\s+)?"
+    r"(fazer|realizar|efetuar|executar|processar|solicitar|faca|realize|efetue|execute)\s+"
+    r"(\w+\s+){0,2}?" + _OPERATION_NOUN
+)
 
 
 def is_trade_execution_request(question: str) -> bool:
     q = fold(question)
-    if _INTERROGATIVE.search(q) and not _EXEC_REQUEST.search(q):
+    is_request = bool(_EXEC_REQUEST.search(q) or _EXEC_NOUN.search(q))
+    if _INTERROGATIVE.search(q) and not is_request:
         return False
-    return bool(_EXEC_START.search(q) or _EXEC_REQUEST.search(q))
+    return bool(_EXEC_START.search(q) or is_request)
 
 
 # -------------------------------------------------- extração de símbolos
