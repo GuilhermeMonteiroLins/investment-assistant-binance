@@ -16,6 +16,50 @@ termina com aviso de que o conteúdo é informativo (não é recomendação fina
 e de que criptoativos envolvem risco de perda. Quando a base e as ferramentas não bastam, ele diz
 isso em vez de inventar dados.
 
+## Início rápido
+
+Você precisa do **Python 3.12** (ou 3.11/3.13) instalado. Os comandos abaixo são para o PowerShell do
+Windows, rodados na pasta do projeto.
+
+**1. Crie o ambiente e instale** (só na primeira vez):
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+```
+
+**2. Configure a chave do LLM** (opcional):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Abra o `.env` e preencha `LLM_PROVIDER` (ex.: `anthropic`) e `LLM_API_KEY` (a sua chave). Sem chave,
+o assistente funciona do mesmo jeito em modo offline, com respostas mais simples.
+
+**3. Abra a aplicação:**
+
+```powershell
+investment-assistant-binance-web
+```
+
+O navegador abre em http://127.0.0.1:8501. Na primeira vez, vá em **Documentos** e clique em
+**🔄 Reindexar agora** (baixa o modelo de embeddings, ~220 MB). Depois é só usar o **Chat**.
+
+**Nas próximas vezes**, basta ativar o ambiente e abrir a aplicação:
+
+```powershell
+.venv\Scripts\Activate.ps1
+investment-assistant-binance-web
+```
+
+Para encerrar, pressione `Ctrl+C` no terminal. Prefere o terminal ao navegador? Use
+`investment-assistant-binance` (veja a §2 para todas as opções e para os comandos no Linux/macOS).
+
+> Se o PowerShell bloquear o `Activate.ps1`, rode uma vez:
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+
 ---
 
 ## 1. Estrutura do projeto
@@ -38,13 +82,17 @@ isso em vez de inventar dados.
 │   ├── mcp_server/
 │   │   ├── binance_client.py      # cliente HTTP só-GET para a API da Binance
 │   │   └── server.py              # servidor MCP (FastMCP) com as ferramentas
-│   └── graph/
-│       ├── state.py               # estado do LangGraph
-│       ├── builder.py             # nós, arestas e montagem do grafo
-│       ├── prompts.py             # prompts e textos fixos (aviso legal etc.)
-│       ├── llm.py                 # fábrica de modelos: Claude, ChatGPT, Gemini, DeepSeek
-│       └── heuristics.py          # guardrail, roteador e redação offline
-├── tests/                         # 59 testes (pytest), sem rede e sem LLM
+│   ├── graph/
+│   │   ├── state.py               # estado do LangGraph
+│   │   ├── builder.py             # nós, arestas e montagem do grafo
+│   │   ├── prompts.py             # prompts e textos fixos (aviso legal etc.)
+│   │   ├── llm.py                 # fábrica de modelos: Claude, ChatGPT, Gemini, DeepSeek
+│   │   └── heuristics.py          # guardrail, roteador e redação offline
+│   └── web/
+│       ├── app.py                 # interface Streamlit: chat + gestão de documentos
+│       ├── documents.py           # upload, remoção e status dos arquivos em relação ao índice
+│       └── runner.py              # mantém o servidor MCP e o grafo vivos entre as perguntas
+├── tests/                         # 76 testes (pytest), sem rede e sem LLM
 └── docs/exemplo-execucao-offline.txt
 ```
 
@@ -129,6 +177,30 @@ investment-assistant-binance --provider openai --model gpt-5-mini   # troca prov
 
 A primeira linha da saída mostra o modo em uso, por exemplo
 `modo: LLM Anthropic Claude (claude-opus-5-5)` ou `modo: offline (sem LLM)`.
+
+### Passo 5 (alternativa) — Interface web
+
+```bash
+investment-assistant-binance-web
+```
+
+Abre http://127.0.0.1:8501 no navegador (o `.[dev]` já instala o Streamlit; com a instalação mínima,
+use `pip install -e ".[web]"`). A interface tem duas páginas:
+
+- **Chat** — mesma conversa do CLI, com memória entre perguntas. Cada resposta tem um painel
+  "Como cheguei nesta resposta" com a rota, os trechos da base e as ferramentas MCP usadas. Na barra
+  lateral: modo em uso (LLM ou offline, com opção de forçar o offline), status do índice e
+  "Nova conversa".
+- **Documentos** — envio de arquivos `.md`, `.txt` e `.pdf` para `data/docs/` (com reindexação
+  automática ao final), remoção de arquivos, botão **Reindexar agora** e uma tabela com o status de
+  cada arquivo: indexado, alterado desde a indexação, ainda não indexado, ignorado (com o motivo, por
+  exemplo PDF sem texto) ou removido. O chat passa a usar o índice novo logo em seguida, sem reiniciar.
+
+Por segurança, a interface só aceita conexões da própria máquina (`127.0.0.1`), já que permite enviar e
+apagar arquivos, e a telemetria do Streamlit fica desligada. Uploads são limitados a 50 MB, só o nome
+do arquivo é aproveitado (nada de caminhos como `../`), arquivos com o mesmo nome só são substituídos
+se você marcar a opção, e textos em Windows-1252 são convertidos para UTF-8. Para outra porta:
+`investment-assistant-binance-web --server.port 8600`.
 
 ### Passo 6 — Rodar os testes (opcional)
 
@@ -354,7 +426,7 @@ bloquear perguntas como "Como faço um saque de USDT?".
 ## 9. Testes
 
 ```bash
-pytest -q        # 59 testes: guardrail, roteador, cliente Binance (HTTP simulado), grafo offline, RAG, provedores
+pytest -q        # 76 testes: guardrail, roteador, cliente Binance (HTTP simulado), grafo offline, RAG, provedores, interface web
 ```
 
 ## 10. Limites e observações

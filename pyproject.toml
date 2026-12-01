@@ -29,13 +29,16 @@ dependencies = [
 openai = ["langchain-openai>=1.0"]
 google = ["langchain-google-genai>=4.0"]
 deepseek = ["langchain-deepseek>=1.0"]
+# Interface web (Streamlit): investment-assistant-binance-web
+web = ["streamlit>=1.50"]
 all-providers = ["langchain-openai>=1.0", "langchain-google-genai>=4.0", "langchain-deepseek>=1.0"]
-dev = ["pytest>=8", "langchain-openai>=1.0", "langchain-google-genai>=4.0", "langchain-deepseek>=1.0"]
+dev = ["pytest>=8", "streamlit>=1.50", "langchain-openai>=1.0", "langchain-google-genai>=4.0", "langchain-deepseek>=1.0"]
 
 [project.scripts]
 investment-assistant-binance = "investment_assistant_binance.cli:main"
 investment-assistant-binance-ingest = "investment_assistant_binance.rag.ingest:main"
 investment-assistant-binance-mcp = "investment_assistant_binance.mcp_server.server:main"
+investment-assistant-binance-web = "investment_assistant_binance.web:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
