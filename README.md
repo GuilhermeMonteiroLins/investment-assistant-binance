@@ -44,25 +44,100 @@ isso em vez de inventar dados.
 │       ├── prompts.py             # prompts e textos fixos (aviso legal etc.)
 │       ├── llm.py                 # fábrica de modelos: Claude, ChatGPT, Gemini, DeepSeek
 │       └── heuristics.py          # guardrail, roteador e redação offline
-├── tests/                         # 42 testes (pytest), sem rede e sem LLM
+├── tests/                         # 59 testes (pytest), sem rede e sem LLM
 └── docs/exemplo-execucao-offline.txt
 ```
 
-## 2. Instalação
+## 2. Como rodar a aplicação
 
-Requer Python 3.11–3.13 (testado em 3.12 no Windows).
+**Pré-requisitos:** Python 3.11, 3.12 ou 3.13 (testado em 3.12 no Windows), acesso à internet (API
+pública da Binance e download do modelo de embeddings) e, opcionalmente, uma chave de API de um dos
+provedores de LLM. Sem chave, tudo funciona em **modo offline** (ver §10).
 
-```bash
-uv venv -p 3.12 .venv            # ou: python -m venv .venv
-uv pip install -e ".[dev]"       # ou: .venv/Scripts/pip install -e ".[dev]"
-cp .env.example .env             # escolha LLM_PROVIDER e preencha a chave dele
+### Passo 1 — Criar e ativar o ambiente virtual
+
+Na pasta do projeto:
+
+```powershell
+# Windows (PowerShell)
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
 ```
 
-O `.[dev]` já instala os conectores de todos os provedores. Para instalar só o necessário:
-`pip install -e .` (Claude) e, se quiser outro provedor, `pip install -e ".[openai]"`,
-`".[google]"`, `".[deepseek]"` ou `".[all-providers]"`.
+```bash
+# Linux / macOS
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
 
-O modelo de embeddings (~220 MB) é baixado automaticamente na primeira indexação.
+> No PowerShell, se a ativação for bloqueada, rode uma vez
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Com o [uv](https://docs.astral.sh/uv/),
+> o equivalente é `uv venv -p 3.12 .venv`.
+
+### Passo 2 — Instalar as dependências
+
+```bash
+pip install -e ".[dev]"          # ou: uv pip install -e ".[dev]"
+```
+
+O `.[dev]` instala o pytest e os conectores de todos os provedores. Para instalar só o necessário:
+`pip install -e .` (Claude) e, para outro provedor, `".[openai]"`, `".[google]"`, `".[deepseek]"` ou
+`".[all-providers]"`.
+
+### Passo 3 — Configurar o `.env`
+
+```powershell
+Copy-Item .env.example .env      # Windows
+```
+
+```bash
+cp .env.example .env             # Linux / macOS
+```
+
+Edite o `.env` e preencha as três variáveis do LLM (as demais já têm padrões razoáveis):
+
+```ini
+LLM_PROVIDER=anthropic        # anthropic | openai | google | deepseek
+LLM_MODEL=                    # vazio = modelo padrão do provedor (tabela da §3)
+LLM_API_KEY=sua-chave-aqui    # chave do provedor escolhido acima
+```
+
+Deixe `LLM_API_KEY` vazia para rodar em modo offline, sem custo.
+
+### Passo 4 — Indexar os documentos (RAG)
+
+```bash
+investment-assistant-binance-ingest
+# equivalente: python -m investment_assistant_binance.rag.ingest
+```
+
+Lê os arquivos de `data/docs/` e grava o índice FAISS em `data/index/`. Na primeira vez, baixa o modelo
+de embeddings (~220 MB). Rode de novo sempre que adicionar ou alterar documentos.
+
+### Passo 5 — Conversar com o assistente
+
+O servidor MCP da Binance é iniciado automaticamente (subprocesso stdio); não é preciso subi-lo à parte.
+
+```bash
+investment-assistant-binance                              # chat interativo (digite "sair" para encerrar)
+investment-assistant-binance "O que é staking?"           # pergunta única
+investment-assistant-binance "Preço do BTC agora?" --trace   # mostra rota, documentos e ferramentas usadas
+investment-assistant-binance --demo --trace               # roteiro de demonstração completo
+investment-assistant-binance --offline "O que é APY?"     # força o modo sem LLM, mesmo com chave
+investment-assistant-binance --provider openai --model gpt-5-mini   # troca provedor/modelo sem editar o .env
+```
+
+A primeira linha da saída mostra o modo em uso, por exemplo
+`modo: LLM Anthropic Claude (claude-opus-5-5)` ou `modo: offline (sem LLM)`.
+
+### Passo 6 — Rodar os testes (opcional)
+
+```bash
+pytest -q
+```
+
+Os testes não usam rede nem LLM. O teste de ponta a ponta do RAG é pulado se o índice ainda não foi
+gerado (Passo 4).
 
 ## 3. Configuração e segredos
 
@@ -73,8 +148,8 @@ chave fica no código.
 |---|---|
 | `LLM_PROVIDER` | `anthropic` (padrão), `openai`, `google` ou `deepseek`. Aceita também `claude`, `chatgpt` e `gemini`. |
 | `LLM_MODEL` | Modelo do provedor; vazio usa o padrão da tabela abaixo. |
-| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_API_KEY` (ou `GEMINI_API_KEY`) / `DEEPSEEK_API_KEY` | Chave do provedor escolhido. Sem ela, o assistente roda em **modo offline** (ver §8). |
-| `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`, `ANTHROPIC_ROUTER_EFFORT`, `ANTHROPIC_FALLBACKS` | Ajustes só do Claude: modelo, esforço de raciocínio da redação (`medium`) e do roteador/agente (`low`), fallback no servidor em caso de recusa. |
+| `LLM_API_KEY` | Chave de API do provedor escolhido em `LLM_PROVIDER`. Sem ela, o assistente roda em **modo offline** (ver §8). |
+| `ASSISTANT_MODE` | `auto` (padrão: usa o LLM se `LLM_API_KEY` estiver preenchida), `llm` ou `offline`. |
 | `BINANCE_BASE_URL` | `https://api.binance.com` (ou `https://data-api.binance.vision` se houver bloqueio regional). |
 | `ENABLE_ACCOUNT_TOOLS`, `BINANCE_API_KEY`, `BINANCE_API_SECRET` | Opcional: ferramenta de saldos, **somente com chave de leitura** (ver §6). |
 | `RELEVANCE_THRESHOLD`, `RETRIEVAL_K`, `CHUNK_SIZE`, `CHUNK_OVERLAP` | Ajustes do RAG. |
@@ -102,21 +177,22 @@ investment-assistant-binance --provider gemini --model gemini-2.5-pro --demo
 investment-assistant-binance --provider deepseek
 ```
 
+A configuração é genérica: a mesma `LLM_API_KEY` é passada explicitamente ao conector do provedor
+escolhido, e as variáveis nativas dos SDKs (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` etc.) não são lidas.
+No Claude, o esforço de raciocínio é fixo no código (`low` no roteador/agente e `medium` na redação) e o
+fallback no servidor em caso de recusa fica ativo nos modelos compatíveis; nos demais provedores esses
+ajustes não se aplicam.
+
 As chaves de LLM nunca são repassadas ao subprocesso do servidor MCP. No DeepSeek, a saída é limitada
 a 8.000 tokens. Use um modelo que suporte chamada de ferramentas: com o `deepseek-reasoner`, por
 exemplo, o agente das ferramentas pode falhar. Nesse caso, o nó volta para o plano heurístico e
 registra uma nota no trace.
 
-## 4. Uso
+## 4. Outros comandos
+
+O passo a passo para rodar o assistente está na §2. Comandos adicionais:
 
 ```bash
-# 1) indexar os documentos de data/docs
-python -m investment_assistant_binance.rag.ingest
-
-# 2) conversar (o servidor MCP é iniciado automaticamente via stdio)
-investment-assistant-binance                              # chat interativo
-investment-assistant-binance "O que é staking?" --trace   # pergunta única, mostrando rota e fontes
-investment-assistant-binance --demo --trace               # roteiro de demonstração
 investment-assistant-binance --mermaid                    # imprime o grafo em Mermaid
 
 # servidor MCP isolado (para Claude Desktop, Claude Code, Inspector etc.)
@@ -193,7 +269,7 @@ Todo resultado traz `source` (endpoint consultado) e `retrieved_at` (UTC), usado
 com `ENABLE_ACCOUNT_TOOLS=true`. Ela lê `BINANCE_API_KEY`/`BINANCE_API_SECRET` do ambiente e, antes
 de consultar a conta, verifica em `/sapi/v1/account/apiRestrictions` que a chave **não** tem
 permissão de negociação, margem, futuros, transferência ou saque; se tiver, recusa. O cliente MCP não
-repassa as chaves de LLM (Anthropic, OpenAI, Google, DeepSeek) ao subprocesso do servidor.
+repassa `LLM_API_KEY` (nem as variáveis nativas dos SDKs de LLM) ao subprocesso do servidor.
 
 ## 7. Pipeline de RAG
 
@@ -271,12 +347,14 @@ Aviso: conteúdo apenas informativo e educacional; …
 
 O roteiro também cobre a rota híbrida (taxa da base + cotação ao vivo), o esclarecimento em dois
 turnos ("Qual a cotação agora?" → "BTC em reais" → `BTCBRL`), o status da base pelo MCP, o bloqueio de
-"Compre 0,01 BTC para mim agora" e a recusa de pergunta fora do tema.
+"Compre 0,01 BTC para mim agora" e a recusa de pergunta fora do tema. O guardrail também bloqueia
+a forma nominal dos pedidos ("Faça um saque de 100 USDT…", "Efetue a venda dos meus ETH"), sem
+bloquear perguntas como "Como faço um saque de USDT?".
 
 ## 9. Testes
 
 ```bash
-pytest -q        # 42 testes: guardrail, roteador, cliente Binance (HTTP simulado), grafo offline, RAG, provedores
+pytest -q        # 59 testes: guardrail, roteador, cliente Binance (HTTP simulado), grafo offline, RAG, provedores
 ```
 
 ## 10. Limites e observações

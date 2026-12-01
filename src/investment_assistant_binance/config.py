@@ -1,13 +1,13 @@
 """Configuração central do assistente.
 
-Todos os segredos (chaves Anthropic e Binance) vêm EXCLUSIVAMENTE de variáveis de
+Todos os segredos (chave do LLM e chaves Binance) vêm EXCLUSIVAMENTE de variáveis de
 ambiente (ou de um arquivo `.env` local, ignorado pelo git). Nada é embutido no código.
 """
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -42,10 +42,8 @@ class Settings:
     assistant_mode: str  # "auto" | "llm" | "offline"
     llm_provider: str  # "anthropic" | "openai" | "google" | "deepseek"
     llm_model: str  # vazio = modelo padrão do provedor
-    anthropic_model: str
-    anthropic_effort: str
-    anthropic_router_effort: str
-    anthropic_fallbacks: str  # "default" | "off"
+    # Chave do provedor escolhido em LLM_PROVIDER. repr=False: nunca aparece em logs/prints.
+    llm_api_key: str = field(repr=False)
 
     # --- RAG -------------------------------------------------------------------
     docs_dir: Path
@@ -67,14 +65,12 @@ class Settings:
 
     @property
     def use_llm(self) -> bool:
-        """auto → usa LLM se houver chave do provedor configurado em LLM_PROVIDER."""
+        """auto → usa LLM se LLM_API_KEY estiver definida."""
         if self.assistant_mode == "offline":
             return False
         if self.assistant_mode == "llm":
             return True
-        from investment_assistant_binance.graph.llm import provider_api_key, resolve_provider
-
-        return provider_api_key(resolve_provider(self.llm_provider)) is not None
+        return bool(self.llm_api_key)
 
 
 @lru_cache(maxsize=1)
@@ -83,10 +79,7 @@ def get_settings() -> Settings:
         assistant_mode=_env("ASSISTANT_MODE", "auto").lower(),
         llm_provider=_env("LLM_PROVIDER", "anthropic").lower(),
         llm_model=_env("LLM_MODEL", ""),
-        anthropic_model=_env("ANTHROPIC_MODEL", "claude-opus-5-5"),
-        anthropic_effort=_env("ANTHROPIC_EFFORT", "medium"),
-        anthropic_router_effort=_env("ANTHROPIC_ROUTER_EFFORT", "low"),
-        anthropic_fallbacks=_env("ANTHROPIC_FALLBACKS", "default").lower(),
+        llm_api_key=_env("LLM_API_KEY", ""),
         docs_dir=_path("DOCS_DIR", PROJECT_ROOT / "data" / "docs"),
         index_dir=_path("INDEX_DIR", PROJECT_ROOT / "data" / "index"),
         embedding_model=_env(

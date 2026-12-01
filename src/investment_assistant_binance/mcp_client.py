@@ -22,8 +22,8 @@ SERVER_NAME = "binance"
 
 from investment_assistant_binance.graph.llm import LLM_SECRET_ENVS
 
-# Segredos que o servidor MCP não precisa: não são repassados ao subprocesso.
-_ENV_DENYLIST_PREFIXES = ("ANTHROPIC_", "OPENAI_", "DEEPSEEK_")
+# Configuração e segredos de LLM que o servidor MCP não precisa: não são repassados ao subprocesso.
+_ENV_DENYLIST_PREFIXES = ("LLM_", "ANTHROPIC_", "OPENAI_", "DEEPSEEK_", "GEMINI_")
 
 
 def _server_env() -> dict[str, str]:

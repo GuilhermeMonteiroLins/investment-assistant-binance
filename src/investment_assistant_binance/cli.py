@@ -63,7 +63,7 @@ async def _run(args: argparse.Namespace) -> None:
     print(f"Assistente de Investimentos — Binance | modo: {mode}")
     if not use_llm and not args.offline:
         print(
-            f"  ({' / '.join(spec.key_envs)} não definida para o provedor '{spec.name}': "
+            f"  (LLM_API_KEY não definida para o provedor '{spec.name}': "
             "usando roteador heurístico e redação extrativa)"
         )
 

@@ -1,5 +1,5 @@
 Assistente de Investimentos — Binance | modo: offline (sem LLM)
-  (ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN não definida para o provedor 'anthropic': usando roteador heurístico e redação extrativa)
+  (LLM_API_KEY não definida para o provedor 'anthropic': usando roteador heurístico e redação extrativa)
   Servidor MCP conectado: get_price, get_24h_ticker, get_price_history, get_order_book, get_symbol_info, get_index_status
 
 Usuário: Quais são as taxas de negociação no mercado spot da Binance e como funciona o desconto com BNB?

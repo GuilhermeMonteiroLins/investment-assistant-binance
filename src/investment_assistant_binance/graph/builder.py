@@ -27,7 +27,14 @@ from pydantic import BaseModel, Field
 
 from investment_assistant_binance.config import get_settings
 from investment_assistant_binance.graph import heuristics as H
-from investment_assistant_binance.graph.llm import is_refusal, make_chat_model, message_text, structured_output_method
+from investment_assistant_binance.graph.llm import (
+    ROUTER_EFFORT,
+    WRITER_EFFORT,
+    is_refusal,
+    make_chat_model,
+    message_text,
+    structured_output_method,
+)
 from investment_assistant_binance.graph.prompts import (
     DISCLAIMER,
     GENERATE_SYSTEM,
@@ -77,15 +84,15 @@ def build_graph(
     router_llm = agent_llm = writer_llm = None
     if use_llm:
         # O método de saída estruturada varia por provedor (JSON Schema ou chamada de função).
-        router_llm = make_chat_model(settings.anthropic_router_effort, max_tokens=4000).with_structured_output(
+        router_llm = make_chat_model(ROUTER_EFFORT, max_tokens=4000).with_structured_output(
             RouteDecision, method=structured_output_method()
         )
         # tool_choice="auto": o modelo decide quais ferramentas MCP chamar. Funciona em todos
         # os provedores (forçar uma ferramenta não é aceito pelos modelos Claude recentes).
-        agent_llm = make_chat_model(settings.anthropic_router_effort, max_tokens=8000).bind_tools(
+        agent_llm = make_chat_model(ROUTER_EFFORT, max_tokens=8000).bind_tools(
             tools, tool_choice="auto"
         ) if tools else None
-        writer_llm = make_chat_model(settings.anthropic_effort, max_tokens=16000)
+        writer_llm = make_chat_model(WRITER_EFFORT, max_tokens=16000)
 
     # ------------------------------------------------------------------ nós
     async def start_turn(state: AssistantState) -> dict:
