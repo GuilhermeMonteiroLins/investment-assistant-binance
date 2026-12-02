@@ -21,6 +21,8 @@ from investment_assistant_binance.config import PROJECT_ROOT, get_settings  # no
 from investment_assistant_binance.graph.llm import resolve_model, resolve_provider  # noqa: E402
 from investment_assistant_binance.rag.ingest import SUPPORTED_SUFFIXES, build_index  # noqa: E402
 from investment_assistant_binance.rag.retriever import get_knowledge_base, read_manifest  # noqa: E402
+from investment_assistant_binance.web import theme as T  # noqa: E402
+from investment_assistant_binance.web.account import account_page  # noqa: E402
 from investment_assistant_binance.web.documents import (  # noqa: E402
     INDEXED,
     REMOVED,
@@ -32,6 +34,7 @@ from investment_assistant_binance.web.documents import (  # noqa: E402
     scan_documents,
 )
 from investment_assistant_binance.web.runner import AssistantRunner  # noqa: E402
+from investment_assistant_binance.web.market import market_page  # noqa: E402
 
 EXAMPLES = [
     "O que é staking e qual a diferença entre APR e APY?",
@@ -78,7 +81,21 @@ def sidebar() -> None:
     settings = get_settings()
     spec = resolve_provider()
     with st.sidebar:
-        st.subheader("Modo")
+        st.markdown(
+            '<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem;">'
+            '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+            '<rect x="3" y="10" width="4" height="10" rx="1.2" fill="#030213"/>'
+            '<rect x="10" y="5" width="4" height="15" rx="1.2" fill="#22C55E"/>'
+            '<rect x="17" y="12" width="4" height="8" rx="1.2" fill="#030213"/>'
+            "</svg>"
+            '<div><div style="font-weight:700;letter-spacing:-.02em;font-size:1.02rem;'
+            'color:#0A0A0B;line-height:1.1;">Assistente Binance</div>'
+            '<div style="font-size:.74rem;color:#717182;font-weight:600;letter-spacing:.06em;'
+            'text-transform:uppercase;">Investimentos</div></div></div>',
+            unsafe_allow_html=True,
+        )
+
+        st.markdown("#### Modo")
         if settings.use_llm:
             st.toggle("Forçar modo offline (sem LLM)", key="force_offline")
         if _use_llm():
@@ -87,7 +104,7 @@ def sidebar() -> None:
             reason = "forçado" if settings.use_llm else "LLM_API_KEY não definida"
             st.info(f"Offline ({reason}): roteador por palavras-chave e resposta extrativa.")
 
-        st.subheader("Base de documentos")
+        st.markdown("#### Base de documentos")
         manifest = read_manifest()
         if manifest:
             st.caption(
@@ -97,8 +114,17 @@ def sidebar() -> None:
         else:
             st.warning("Índice ainda não gerado. Vá em **Documentos** e clique em **Reindexar**.")
 
+        st.markdown("#### Conta Binance")
+        if settings.binance_api_key and settings.binance_api_secret:
+            st.caption(
+                f"{T.badge('Chave HMAC', 'green')} {T.badge('somente leitura', 'gray')}",
+                unsafe_allow_html=True,
+            )
+        else:
+            st.caption("Sem chave: a página **Conta** mostra como configurar.")
+
         st.divider()
-        if st.button("🗑️ Nova conversa", width="stretch"):
+        if st.button("Nova conversa", icon=":material/add_comment:", width="stretch", key="new_chat"):
             ss.messages = []
             ss.thread_id = str(uuid.uuid4())
             st.rerun()
@@ -138,8 +164,15 @@ def _trace_view(state: dict) -> dict:
 
 def chat_page() -> None:
     ss = _state()
-    st.title("💬 Assistente de Investimentos — Binance")
-    st.caption("Responde pela base de documentos (RAG) e por dados ao vivo da Binance (MCP). Não executa operações.")
+    T.apply_theme()
+    st.markdown(
+        T.hero(
+            "Assistente",
+            "Assistente de Investimentos — Binance",
+            "Responde pela base de documentos (RAG) e por dados ao vivo da Binance (MCP). Não executa operações.",
+        ),
+        unsafe_allow_html=True,
+    )
 
     try:
         runner = get_runner(_use_llm())
@@ -155,10 +188,10 @@ def chat_page() -> None:
 
     question = st.chat_input("Pergunte sobre a Binance, taxas, riscos, cotações…")
     if not ss.messages and not question:
-        st.markdown("**Exemplos:**")
+        st.markdown(T.section_title("Comece por aqui", "Exemplos de perguntas que o assistente responde."), unsafe_allow_html=True)
         cols = st.columns(2)
         for i, example in enumerate(EXAMPLES):
-            if cols[i % 2].button(example, key=f"ex{i}", width="stretch"):
+            if cols[i % 2].button(example, key=f"ex{i}", width="stretch", icon=":material/auto_awesome:"):
                 question = example
     if not question:
         return
@@ -217,7 +250,15 @@ def _human_size(n: int | None) -> str:
 def documents_page() -> None:
     settings = get_settings()
     docs_dir = settings.docs_dir
-    st.title("📄 Base de documentos")
+    T.apply_theme()
+    st.markdown(
+        T.hero(
+            "Documentos",
+            "Base de documentos",
+            "Envie, remova e reindexe os arquivos que alimentam o RAG do assistente.",
+        ),
+        unsafe_allow_html=True,
+    )
     st.caption(f"Pasta: `{docs_dir}` · formatos aceitos: {', '.join(sorted(SUPPORTED_SUFFIXES))}")
     if docs_dir.resolve().is_relative_to(PROJECT_ROOT.resolve()):
         st.info(
@@ -255,7 +296,7 @@ def documents_page() -> None:
     with st.expander("Remover documentos"):
         to_delete = st.multiselect("Arquivos", on_disk, placeholder="Escolha os arquivos")
         reindex_delete = st.checkbox("Reindexar após remover", value=True, key="reindex_delete")
-        if st.button("Remover selecionados", disabled=not to_delete):
+        if st.button("Remover selecionados", icon=":material/delete:", disabled=not to_delete):
             for source in to_delete:
                 try:
                     delete_document(docs_dir, source)
@@ -266,7 +307,7 @@ def documents_page() -> None:
                 _reindex()
 
     # --- reindexação manual
-    if st.button("🔄 Reindexar agora"):
+    if st.button("Reindexar agora", icon=":material/sync:"):
         _reindex()
 
     # --- tabela (lida de novo, depois das ações acima)
@@ -303,13 +344,16 @@ def documents_page() -> None:
 
 def main() -> None:
     st.set_page_config(page_title="Assistente de Investimentos — Binance", page_icon="📈", layout="wide")
+    # Barra lateral primeiro: a marca fica acima da navegação.
+    sidebar()
     page = st.navigation(
         [
-            st.Page(chat_page, title="Chat", icon="💬", default=True),
-            st.Page(documents_page, title="Documentos", icon="📄"),
+            st.Page(chat_page, title="Chat", icon=":material/chat_bubble:", default=True),
+            st.Page(market_page, title="Mercado", icon=":material/trending_up:"),
+            st.Page(account_page, title="Conta", icon=":material/account_balance_wallet:"),
+            st.Page(documents_page, title="Documentos", icon=":material/folder:"),
         ]
     )
-    sidebar()
     page.run()
 
 

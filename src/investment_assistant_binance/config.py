@@ -28,6 +28,14 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return _env(name, str(default)).lower() in {"1", "true", "yes", "sim", "on"}
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = _env(name, str(default))
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
 def _path(name: str, default: Path) -> Path:
     raw = os.getenv(name)
     if not raw:
@@ -58,6 +66,13 @@ class Settings:
     binance_base_url: str
     binance_timeout: float
     enable_account_tools: bool
+    # Chave HMAC de uso SOMENTE LEITURA (só é lida se ENABLE_ACCOUNT_TOOLS=true).
+    # repr=False: nunca aparece em logs, erros ou prints.
+    binance_api_key: str = field(repr=False, default="")
+    binance_api_secret: str = field(repr=False, default="")
+    # Janela de validade da assinatura (ms; máx. 60000). Base para endpoints assinados.
+    binance_recv_window: int = 5000
+    binance_account_base_url: str = "https://api.binance.com"
 
     @property
     def manifest_path(self) -> Path:
@@ -92,4 +107,8 @@ def get_settings() -> Settings:
         binance_base_url=_env("BINANCE_BASE_URL", "https://api.binance.com").rstrip("/"),
         binance_timeout=float(_env("BINANCE_TIMEOUT", "10")),
         enable_account_tools=_env_bool("ENABLE_ACCOUNT_TOOLS", False),
+        binance_api_key=_env("BINANCE_API_KEY", ""),
+        binance_api_secret=_env("BINANCE_API_SECRET", ""),
+        binance_recv_window=min(_env_int("BINANCE_RECV_WINDOW", 5000), 60000),
+        binance_account_base_url=_env("BINANCE_ACCOUNT_BASE_URL", "https://api.binance.com").rstrip("/"),
     )

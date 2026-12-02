@@ -12,6 +12,24 @@ from pathlib import Path
 HOST = "127.0.0.1"
 DEFAULT_PORT = "8501"
 
+# Tema visual (idêntico ao .streamlit/config.toml): garante o visual mesmo quando
+# a aplicação é iniciada de fora da pasta do projeto. Argumentos vêm antes dos
+# extras do usuário, que podem sobrescrever qualquer valor.
+THEME_ARGS = [
+    "--theme.base", "light",
+    "--theme.primaryColor", "#030213",
+    "--theme.backgroundColor", "#FFFFFF",
+    "--theme.secondaryBackgroundColor", "#F5F5F7",
+    "--theme.textColor", "#0A0A0B",
+    "--theme.font", "Inter, sans-serif",
+    "--theme.headingFont", "Inter, sans-serif",
+    "--theme.baseRadius", "0.75rem",
+    "--theme.buttonRadius", "0.5rem",
+    "--theme.borderColor", "#E7E7EA",
+    "--theme.linkColor", "#16A34A",
+    "--theme.showWidgetBorder", "true",
+]
+
 
 def _arg_value(args: list[str], name: str) -> str | None:
     for i, arg in enumerate(args):
@@ -66,6 +84,7 @@ def main() -> None:
         "--server.headless", "true",
         "--server.maxUploadSize", "50",
         "--browser.gatherUsageStats", "false",
+        *THEME_ARGS,
         *extra,
     ]
     sys.exit(stcli.main())

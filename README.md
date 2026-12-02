@@ -80,7 +80,7 @@ Para encerrar, pressione `Ctrl+C` no terminal. Prefere o terminal ao navegador? 
 │   │   ├── faiss_io.py            # persistência do índice (compatível com caminhos acentuados)
 │   │   └── retriever.py           # busca com similaridade de cosseno e rótulos de citação
 │   ├── mcp_server/
-│   │   ├── binance_client.py      # cliente HTTP só-GET para a API da Binance
+│   │   ├── binance_client.py      # cliente HTTP só-GET para a API da Binance (pública + HMAC)
 │   │   └── server.py              # servidor MCP (FastMCP) com as ferramentas
 │   ├── graph/
 │   │   ├── state.py               # estado do LangGraph
@@ -89,10 +89,14 @@ Para encerrar, pressione `Ctrl+C` no terminal. Prefere o terminal ao navegador? 
 │   │   ├── llm.py                 # fábrica de modelos: Claude, ChatGPT, Gemini, DeepSeek
 │   │   └── heuristics.py          # guardrail, roteador e redação offline
 │   └── web/
-│       ├── app.py                 # interface Streamlit: chat + gestão de documentos
+│       ├── app.py                 # interface Streamlit: chat + navegação
+│       ├── market.py              # página Mercado (dados públicos ao vivo)
+│       ├── account.py             # página Conta (dados autenticados, somente leitura)
+│       ├── theme.py               # tokens de design, CSS e helpers visuais
 │       ├── documents.py           # upload, remoção e status dos arquivos em relação ao índice
 │       └── runner.py              # mantém o servidor MCP e o grafo vivos entre as perguntas
-├── tests/                         # 76 testes (pytest), sem rede e sem LLM
+├── .streamlit/config.toml          # tema visual da interface (cores, raio, tipografia)
+├── tests/                         # 89 testes (pytest), sem rede e sem LLM
 └── docs/exemplo-execucao-offline.txt
 ```
 
@@ -185,12 +189,21 @@ investment-assistant-binance-web
 ```
 
 Abre http://127.0.0.1:8501 no navegador (o `.[dev]` já instala o Streamlit; com a instalação mínima,
-use `pip install -e ".[web]"`). A interface tem duas páginas:
+use `pip install -e ".[web]"`). A interface tem quatro páginas, com tema claro próprio
+(`.streamlit/config.toml`):
 
 - **Chat** — mesma conversa do CLI, com memória entre perguntas. Cada resposta tem um painel
   "Como cheguei nesta resposta" com a rota, os trechos da base e as ferramentas MCP usadas. Na barra
-  lateral: modo em uso (LLM ou offline, com opção de forçar o offline), status do índice e
-  "Nova conversa".
+  lateral: modo em uso (LLM ou offline, com opção de forçar o offline), status do índice, status da
+  chave da conta e "Nova conversa".
+- **Mercado** — dados públicos ao vivo: preço, variação 24h, máxima/mínima/volume, gráfico de
+  histórico por intervalo, livro de ofertas com spread e regras do par. Sem chave de API; as consultas
+  ficam em cache de 15 a 30 s para respeitar os limites da Binance.
+- **Conta** — dados autenticados da sua conta (só com `BINANCE_API_KEY`/`BINANCE_API_SECRET`):
+  saldos com valor estimado em USDT, ordens abertas, histórico de ordens e de trades. Tudo em modo
+  **somente leitura**: antes de qualquer consulta o cliente confere em
+  `/sapi/v1/account/apiRestrictions` que a chave não pode negociar nem sacar. Sem chave, a página
+  mostra o passo a passo de criação — nenhum segredo é pedido ou exibido na tela.
 - **Documentos** — envio de arquivos `.md`, `.txt` e `.pdf` para `data/docs/` (com reindexação
   automática ao final), remoção de arquivos, botão **Reindexar agora** e uma tabela com o status de
   cada arquivo: indexado, alterado desde a indexação, ainda não indexado, ignorado (com o motivo, por
@@ -222,8 +235,11 @@ chave fica no código.
 | `LLM_MODEL` | Modelo do provedor; vazio usa o padrão da tabela abaixo. |
 | `LLM_API_KEY` | Chave de API do provedor escolhido em `LLM_PROVIDER`. Sem ela, o assistente roda em **modo offline** (ver §8). |
 | `ASSISTANT_MODE` | `auto` (padrão: usa o LLM se `LLM_API_KEY` estiver preenchida), `llm` ou `offline`. |
-| `BINANCE_BASE_URL` | `https://api.binance.com` (ou `https://data-api.binance.vision` se houver bloqueio regional). |
-| `ENABLE_ACCOUNT_TOOLS`, `BINANCE_API_KEY`, `BINANCE_API_SECRET` | Opcional: ferramenta de saldos, **somente com chave de leitura** (ver §6). |
+| `BINANCE_BASE_URL` | `https://api.binance.com` (ou `https://data-api.binance.vision` se houver bloqueio regional, só para dados públicos). |
+| `ENABLE_ACCOUNT_TOOLS` | `true` libera no servidor MCP as ferramentas da conta (saldos, ordens abertas, histórico). |
+| `BINANCE_API_KEY`, `BINANCE_API_SECRET` | Chave HMAC da Binance para os endpoints da conta. Use apenas **Enable Reading** (ver §6). |
+| `BINANCE_RECV_WINDOW` | Janela de validade da assinatura em ms (padrão 5000, máximo 60000). |
+| `BINANCE_ACCOUNT_BASE_URL` | Base dos endpoints **assinados** (padrão `https://api.binance.com`; `data-api.binance.vision` não assina). |
 | `RELEVANCE_THRESHOLD`, `RETRIEVAL_K`, `CHUNK_SIZE`, `CHUNK_OVERLAP` | Ajustes do RAG. |
 
 ### Provedores de LLM
@@ -333,15 +349,26 @@ Todas as ferramentas são anotadas como `readOnlyHint=True` e usam apenas `GET`.
 | `get_order_book(symbol, depth)` | `/api/v3/depth` | melhor compra/venda, spread |
 | `get_symbol_info(symbol)` | `/api/v3/exchangeInfo` | status do par, tipos de ordem, valor mínimo |
 | `get_index_status()` | manifesto local | documentos indexados, chunks, modelo de embeddings, data |
+| `get_account_overview()` *(opt-in)* | `/api/v3/account` (assinado) | tipo de conta, permissões e saldos não nulos |
 | `get_account_balances()` *(opt-in)* | `/api/v3/account` (assinado) | saldos não nulos |
+| `get_open_orders(symbol)` *(opt-in)* | `/api/v3/openOrders` (assinado) | ordens abertas (todas ou de um par) |
+| `get_trade_history(symbol, limit)` *(opt-in)* | `/api/v3/myTrades` (assinado) | execuções de um par |
+| `get_order_history(symbol, limit)` *(opt-in)* | `/api/v3/allOrders` (assinado) | histórico de ordens de um par |
 
 Todo resultado traz `source` (endpoint consultado) e `retrieved_at` (UTC), usados nas citações.
 
-**Credenciais.** Dados de mercado não precisam de chave. A ferramenta de saldos só é registrada
-com `ENABLE_ACCOUNT_TOOLS=true`. Ela lê `BINANCE_API_KEY`/`BINANCE_API_SECRET` do ambiente e, antes
-de consultar a conta, verifica em `/sapi/v1/account/apiRestrictions` que a chave **não** tem
-permissão de negociação, margem, futuros, transferência ou saque; se tiver, recusa. O cliente MCP não
-repassa `LLM_API_KEY` (nem as variáveis nativas dos SDKs de LLM) ao subprocesso do servidor.
+**Credenciais (HMAC).** Dados de mercado não precisam de chave. As cinco ferramentas da conta só
+são registradas com `ENABLE_ACCOUNT_TOOLS=true`, e exigem `BINANCE_API_KEY`/`BINANCE_API_SECRET`.
+O cliente assina cada requisição com **HMAC-SHA256** do query string (parâmetros `timestamp` e
+`signature`, header `X-MBX-APIKEY`), sincronizando o relógio com `/api/v3/time` e ressincronizando
+em caso de erro `-1021`. Antes de qualquer consulta, ele verifica em
+`/sapi/v1/account/apiRestrictions` que a chave **não** tem permissão de negociação, margem, futuros,
+transferência ou saque; se tiver, recusa. O cliente MCP não repassa `LLM_API_KEY` (nem as variáveis
+nativas dos SDKs de LLM) ao subprocesso do servidor.
+
+> **Boas práticas da chave:** crie a chave com apenas *Enable Reading*, sem saque nem transferência,
+> restrinja ao seu IP, guarde o secret só no `.env` (ignorado pelo git) e apague a chave quando não
+> precisar mais.
 
 ## 7. Pipeline de RAG
 
@@ -426,7 +453,8 @@ bloquear perguntas como "Como faço um saque de USDT?".
 ## 9. Testes
 
 ```bash
-pytest -q        # 76 testes: guardrail, roteador, cliente Binance (HTTP simulado), grafo offline, RAG, provedores, interface web
+pytest -q        # 89 testes: guardrail, roteador, cliente Binance (assin HMAC, HTTP simulado),
+                 # grafo offline, RAG, provedores, interface web e páginas Mercado/Conta
 ```
 
 ## 10. Limites e observações
