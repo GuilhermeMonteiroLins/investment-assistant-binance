@@ -113,6 +113,22 @@ _LIVE_WORDS = (
     "min notional", "minimo de ordem", "status do par", "esta sendo negociad",
 )
 _INDEX_WORDS = ("indexad", "status da base", "status do indice", "base de documentos", "base documental", "indice rag")
+# Pedido de dados da conta (ferramentas autenticadas, somente leitura).
+_ACCOUNT_WORDS = (
+    "meu saldo", "meus saldos", "saldo", "saldos", "meus ativos", "carteira",
+    "ordens abertas", "ordem aberta", "ordens pendentes", "minhas ordens", "meus trades",
+    "meu historico", "historico de ordens", "ordens executadas", "execucoes",
+)
+# "meus últimos trades", "minhas ordens de hoje": posse + substantivo da conta.
+_POSSESSIVE = ("meu ", "meus ", "minha ", "minhas ", "da minha conta", "na minha conta")
+_ACCOUNT_NOUNS = ("trades", "ordens", "saldos", "historico", "ativos", "execucoes")
+
+
+def _wants_account(q: str) -> bool:
+    """True quando a pergunta é sobre os dados da conta do usuário."""
+    return _has(q, _ACCOUNT_WORDS) or (_has(q, _POSSESSIVE) and _has(q, _ACCOUNT_NOUNS))
+
+
 _DOC_WORDS = (
     "o que e", "o que sao", "como funciona", "como faco", "como fazer", "explique", "explica",
     "diferenca", "taxa", "taxas", "risco", "riscos", "conceito", "significa", "staking", "earn",
@@ -131,12 +147,16 @@ def offline_route(question: str) -> dict:
     q = fold(question)
     symbols = extract_symbols(question)
     wants_index = _has(q, _INDEX_WORDS)
+    wants_account = _wants_account(q)
     wants_live = wants_index or _has(q, _LIVE_WORDS)
     wants_docs = _has(q, _DOC_WORDS) and not wants_index
-    in_domain = bool(symbols) or wants_index or _has(q, _DOMAIN_WORDS)
+    in_domain = bool(symbols) or wants_index or wants_account or _has(q, _DOMAIN_WORDS)
 
     if not in_domain:
         return {"route": "out_of_scope", "symbols": [], "reason": "sem termos do domínio Binance/investimentos"}
+    if wants_account:
+        # Dados da conta não dependem de símbolo: não pede esclarecimento.
+        return {"route": "live", "symbols": symbols, "reason": "pedido de dados da conta (heurística offline)"}
     if wants_live and not symbols and not wants_index:
         return {
             "route": "clarify",
@@ -162,6 +182,15 @@ def offline_tool_plan(question: str, symbols: list[str]) -> list[tuple[str, dict
     plan: list[tuple[str, dict]] = []
     if _has(q, _INDEX_WORDS):
         plan.append(("get_index_status", {}))
+    if _wants_account(q):
+        # Ferramentas da conta: sem símbolo é possível para visão geral/ordens abertas;
+        # histórico de ordens/trades exige o par (só é chamado se o símbolo foi identificado).
+        plan.append(("get_account_overview", {}))
+        if _has(q, ("ordens abertas", "ordem aberta", "ordens pendentes", "minhas ordens")):
+            plan.append(("get_open_orders", {}))
+        if symbols and _has(q, ("trades", "historico de ordens", "ordens executadas", "execucoes")):
+            plan.append(("get_order_history", {"symbol": symbols[0], "limit": 10}))
+            plan.append(("get_trade_history", {"symbol": symbols[0], "limit": 10}))
     for sym in symbols[:3]:
         plan.append(("get_24h_ticker", {"symbol": sym}))
         if _has(q, ("historico", "ultimos", "semana", "grafico", "candle", "7 dias", "mes")):
@@ -253,4 +282,33 @@ def describe_live_item(item: dict) -> str:
             f"Base indexada em {d['built_at']} com {d['total_documents']} documento(s) e "
             f"{d['total_chunks']} chunks (embeddings: {d['embedding_model']}). Documentos: {docs}."
         )
+    if tool in ("get_account_overview", "get_account_balances"):
+        balances = d.get("balances") or []
+        if not balances:
+            return "Nenhum saldo não nulo na conta Binance (chave somente leitura)."
+        items = ", ".join(
+            f"{b['asset']} {fmt_num(b['free'])} livre / {fmt_num(b['locked'])} travado" for b in balances[:8]
+        )
+        more = f" e mais {len(balances) - 8} ativo(s)" if len(balances) > 8 else ""
+        return f"Saldos da conta (somente leitura): {items}{more}."
+    if tool == "get_open_orders":
+        orders = d.get("orders") or []
+        if not orders:
+            return "Nenhuma ordem aberta na conta Binance."
+        items = "; ".join(
+            f"{o['symbol']} {o['side']} {o['type']} {o['executed_qty']}/{o['orig_qty']} (preço {o['price']})"
+            for o in orders[:5]
+        )
+        more = f" e mais {len(orders) - 5} ordem(ns)" if len(orders) > 5 else ""
+        return f"{len(orders)} ordem(ns) aberta(s): {items}{more}."
+    if tool in ("get_trade_history", "get_order_history"):
+        rows = d.get("trades") or d.get("orders") or []
+        if not rows:
+            return f"Nenhum registro no histórico de {d.get('symbol')} (chave somente leitura)."
+        kind = "execuções" if tool == "get_trade_history" else "ordens"
+        items = "; ".join(
+            f"{r.get('time', '')[:10]} {r.get('side')} {r.get('price')} x {r.get('qty') or r.get('executed_qty')}"
+            for r in rows[:5]
+        )
+        return f"Últimas {len(rows)} {kind} de {d.get('symbol')}: {items}."
     return json.dumps(d, ensure_ascii=False)[:500]

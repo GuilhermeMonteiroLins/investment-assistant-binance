@@ -143,6 +143,16 @@ def get_index_status() -> dict:
 # ------------------------------------------------ conta (opt-in, só leitura)
 def _register_account_tools() -> None:
     @mcp.tool(annotations=READ_ONLY)
+    def get_account_overview() -> dict:
+        """Visão geral da conta Binance: tipo de conta, permissões e saldos não nulos.
+
+        Requer chave SOMENTE LEITURA nas variáveis de ambiente. A ferramenta verifica
+        as permissões da chave e se recusa a funcionar caso ela permita negociar,
+        transferir ou sacar.
+        """
+        return _call(client().account_overview)
+
+    @mcp.tool(annotations=READ_ONLY)
     def get_account_balances() -> dict:
         """Saldos não nulos da conta Binance do usuário (requer chave SOMENTE LEITURA nas variáveis de ambiente).
 
@@ -150,6 +160,35 @@ def _register_account_tools() -> None:
         permita negociar, transferir ou sacar.
         """
         return _call(client().account_balances)
+
+    @mcp.tool(annotations=READ_ONLY)
+    def get_open_orders(symbol: str = "") -> dict:
+        """Ordens abertas na conta (só leitura). Sem símbolo, lista todas as ordens abertas.
+
+        Args:
+            symbol: Par completo, ex.: BTCUSDT. Opcional.
+        """
+        return _call(client().open_orders, symbol or None)
+
+    @mcp.tool(annotations=READ_ONLY)
+    def get_trade_history(symbol: str, limit: int = 20) -> dict:
+        """Histórico de execuções (trades) de um par na conta, do mais recente para o mais antigo.
+
+        Args:
+            symbol: Par completo, ex.: BTCUSDT.
+            limit: Quantidade de trades (1 a 1000).
+        """
+        return _call(client().trade_history, symbol, limit)
+
+    @mcp.tool(annotations=READ_ONLY)
+    def get_order_history(symbol: str, limit: int = 20) -> dict:
+        """Histórico de ordens (preenchidas, canceladas etc.) de um par na conta.
+
+        Args:
+            symbol: Par completo, ex.: BTCUSDT.
+            limit: Quantidade de ordens (1 a 1000).
+        """
+        return _call(client().order_history, symbol, limit)
 
 
 if get_settings().enable_account_tools:

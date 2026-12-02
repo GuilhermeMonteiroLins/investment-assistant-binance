@@ -1,0 +1,25 @@
+# Tema visual da interface (Streamlit).
+# Baseado no design de referência: fundo claro, superfícies suaves, botões escuros,
+# acento verde, bordas finas e tipografia Inter.
+# Fonte: https://genre-crown-47197144.figma.site/
+
+[theme]
+base = "light"
+primaryColor = "#030213"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F5F7"
+textColor = "#0A0A0B"
+font = "Inter, sans-serif"
+headingFont = "Inter, sans-serif"
+baseFontSize = 16
+baseRadius = "0.75rem"
+buttonRadius = "0.5rem"
+borderColor = "#E7E7EA"
+linkColor = "#16A34A"
+linkUnderline = false
+greenColor = "#22C55E"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#FAFAFB"
+borderColor = "#E7E7EA"

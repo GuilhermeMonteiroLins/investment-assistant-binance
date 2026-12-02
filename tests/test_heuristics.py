@@ -5,6 +5,7 @@ from investment_assistant_binance.graph.heuristics import (
     fmt_num,
     is_trade_execution_request,
     offline_route,
+    offline_tool_plan,
 )
 
 
@@ -76,3 +77,34 @@ def test_offline_route(q, route):
 def test_fmt_num_ptbr():
     assert fmt_num("60648.54") == "60.648,54"
     assert fmt_num(0.412, 2) == "0,41"
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Quais são os meus saldos?",
+        "Tenho alguma ordem aberta?",
+        "Quais são minhas ordens abertas em BTCUSDT?",
+        "Meus trades recentes",
+    ],
+)
+def test_account_questions_route_to_live(q):
+    decision = offline_route(q)
+    assert decision["route"] == "live"
+    assert decision.get("clarifying_question", "") == ""  # não pede símbolo
+
+
+def test_offline_tool_plan_uses_account_tools():
+    plan = dict(offline_tool_plan("Quais são os meus saldos?", []))
+    assert "get_account_overview" in plan
+
+    plan = dict(offline_tool_plan("Minhas ordens abertas?", []))
+    assert "get_open_orders" in plan
+
+    # Histórico de ordens exige par identificado
+    plan = dict(offline_tool_plan("Meus últimos trades de BTCUSDT", ["BTCUSDT"]))
+    assert plan.get("get_order_history") == {"symbol": "BTCUSDT", "limit": 10}
+    assert plan.get("get_trade_history") == {"symbol": "BTCUSDT", "limit": 10}
+
+    plan = dict(offline_tool_plan("Meus trades?", []))
+    assert "get_trade_history" not in plan  # sem símbolo não dá para consultar

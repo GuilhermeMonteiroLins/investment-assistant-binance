@@ -193,6 +193,9 @@ def build_graph(
 
         if rounds == 0:
             plan = H.offline_tool_plan(question, state.get("symbols", []))
+            # Só agenda ferramentas realmente registradas no servidor MCP
+            # (ex.: as da conta só existem com ENABLE_ACCOUNT_TOOLS=true).
+            plan = [(n, a) for n, a in plan if n in tools_by_name]
             ai = AIMessage(
                 content="",
                 tool_calls=[{"name": n, "args": a, "id": f"plan-{i}", "type": "tool_call"} for i, (n, a) in enumerate(plan)],
